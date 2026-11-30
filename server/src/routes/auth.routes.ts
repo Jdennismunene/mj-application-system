@@ -3,6 +3,7 @@ import { Router } from "express";
 import {
   login,
   getCurrentUser,
+  getConversationPartner,
   updateProfile,
   uploadProfilePhoto,
   registerPushToken,
@@ -18,6 +19,9 @@ router.post("/login", login);
 
 // Get currently authenticated user
 router.get("/me", authenticateToken, getCurrentUser);
+
+// Get the other user's profile for the conversation
+router.get("/conversation-partner", authenticateToken, getConversationPartner);
 
 // Update currently authenticated user's profile
 router.patch("/profile", authenticateToken, updateProfile);

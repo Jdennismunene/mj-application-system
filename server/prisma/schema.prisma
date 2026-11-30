@@ -13,18 +13,28 @@ datasource db {
 }
 
 model User {
-  id              String   @id @default(cuid())
-  phone           String   @unique
+  id              String    @id @default(cuid())
+  phone           String    @unique
   pinHash         String
   fullName        String
-  username        String?  @unique
+  username        String?   @unique
   profileImageUrl String?
   bio             String?
-  isActive        Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  isActive        Boolean   @default(true)
+  lastSeenAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   pushTokens PushToken[]
+
+  sentMessages     Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+}
+
+enum MessageStatus {
+  SENT
+  DELIVERED
+  READ
 }
 
 model PushToken {
@@ -38,3 +48,24 @@ model PushToken {
   @@index([userId])
 }
 
+model Message {
+  id      String        @id @default(cuid())
+  content String
+  status  MessageStatus @default(SENT)
+
+  senderId   String
+  receiverId String
+
+  sender   User @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  isDeleted Boolean   @default(false)
+  editedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([createdAt])
+}

@@ -322,14 +322,10 @@ export const uploadProfilePhoto = async (req: Request, res: Response) => {
   }
 };
 
-
 /**
  * Register the authenticated user's Expo push token.
  */
-export const registerPushToken = async (
-  req: Request,
-  res: Response,
-) => {
+export const registerPushToken = async (req: Request, res: Response) => {
   try {
     const userId = req.user?.id;
 
@@ -341,12 +337,9 @@ export const registerPushToken = async (
     }
 
     const token =
-      typeof req.body.token === "string"
-        ? req.body.token.trim()
-        : "";
+      typeof req.body.token === "string" ? req.body.token.trim() : "";
 
-    const isValidExpoToken =
-      /^(Exponent|Expo)PushToken\[[^\]]+\]$/.test(token);
+    const isValidExpoToken = /^(Exponent|Expo)PushToken\[[^\]]+\]$/.test(token);
 
     if (!isValidExpoToken) {
       return res.status(400).json({
@@ -399,3 +392,55 @@ export const registerPushToken = async (
   }
 };
 
+/**
+ * Get the other user's profile for the authenticated user's conversation.
+ */
+export const getConversationPartner = async (req: Request, res: Response) => {
+  try {
+    const currentUserId = req.user?.id;
+
+    if (!currentUserId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
+
+    const partner = await prisma.user.findFirst({
+      where: {
+        id: {
+          not: currentUserId,
+        },
+        isActive: true,
+      },
+      select: {
+        id: true,
+        phone: true,
+        fullName: true,
+        username: true,
+        profileImageUrl: true,
+        bio: true,
+      },
+    });
+
+    if (!partner) {
+      return res.status(404).json({
+        success: false,
+        message: "No conversation partner was found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Conversation partner retrieved successfully.",
+      user: partner,
+    });
+  } catch (error) {
+    console.error("Get conversation partner error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to retrieve conversation partner.",
+    });
+  }
+};
