@@ -7,6 +7,10 @@ const SOCKET_SERVER_URL = API_BASE_URL.replace(/\/api\/?$/, "");
 let socket: Socket | null = null;
 let authenticatedSocketUserId: string | null = null;
 
+// ==================================================
+// CHAT TYPES
+// ==================================================
+
 export interface ChatMessage {
   id: string;
   content: string;
@@ -25,6 +29,86 @@ export interface DeletedMessage {
   receiverId: string;
   isDeleted: boolean;
 }
+
+// ==================================================
+// PRESENCE TYPES
+// ==================================================
+
+export interface UserPresence {
+  userId: string;
+  isOnline: boolean;
+  lastSeenAt: string | null;
+}
+
+export interface InitialPresence {
+  users: UserPresence[];
+}
+
+// ==================================================
+// CALL TYPES
+// ==================================================
+
+export type CallType = "audio" | "video";
+
+export interface CallStarted {
+  callId: string;
+  receiverId: string;
+  callType: CallType;
+}
+
+export interface IncomingCall {
+  callId: string;
+  callerId: string;
+  callType: CallType;
+}
+
+export interface CallAccepted {
+  callId: string;
+  acceptedBy: string;
+}
+
+export interface CallEnded {
+  callId: string;
+  endedBy: string;
+  reason: string;
+}
+
+export interface CallError {
+  message: string;
+}
+
+export interface CallOffer {
+  callId: string;
+  fromUserId: string;
+  offer: {
+    type: "offer";
+    sdp?: string;
+  };
+}
+
+export interface CallAnswer {
+  callId: string;
+  fromUserId: string;
+  answer: {
+    type: "answer";
+    sdp?: string;
+  };
+}
+
+export interface CallIceCandidate {
+  callId: string;
+  fromUserId: string;
+  candidate: {
+    candidate: string;
+    sdpMid?: string | null;
+    sdpMLineIndex?: number | null;
+    usernameFragment?: string | null;
+  };
+}
+
+// ==================================================
+// SOCKET CONNECTION
+// ==================================================
 
 export const connectSocket = async (): Promise<Socket | null> => {
   try {
@@ -81,165 +165,248 @@ export const getSocket = (): Socket | null => socket;
 
 export const getSocketUserId = (): string | null => authenticatedSocketUserId;
 
-// --------------------------------------------------
-// SEND MESSAGE
-// --------------------------------------------------
+// ==================================================
+// SHARED SOCKET HELPER
+// ==================================================
 
-export const sendMessage = (receiverId: string, content: string): boolean => {
+const emitSocketEvent = (event: string, payload: unknown): boolean => {
   if (!socket || !socket.connected) {
-    console.warn("Cannot send message: Socket is not connected.");
+    console.warn(`Cannot emit ${event}: Socket is not connected.`);
     return false;
   }
 
-  socket.emit("message:send", { receiverId, content });
+  socket.emit(event, payload);
   return true;
 };
 
-// --------------------------------------------------
-// EDIT MESSAGE
-// --------------------------------------------------
-
-export const editMessage = (messageId: string, content: string): boolean => {
-  if (!socket || !socket.connected) {
-    console.warn("Cannot edit message: Socket is not connected.");
-    return false;
+const listenToSocketEvent = <T>(
+  event: string,
+  callback: (data: T) => void,
+): (() => void) => {
+  if (!socket) {
+    console.warn(`Cannot listen for ${event}: Socket is not initialized.`);
+    return () => {};
   }
 
-  socket.emit("message:edit", {
+  socket.on(event, callback);
+
+  return () => {
+    socket?.off(event, callback);
+  };
+};
+
+// ==================================================
+// SEND MESSAGE
+// ==================================================
+
+export const sendMessage = (receiverId: string, content: string): boolean => {
+  return emitSocketEvent("message:send", { receiverId, content });
+};
+
+// ==================================================
+// EDIT MESSAGE
+// ==================================================
+
+export const editMessage = (messageId: string, content: string): boolean => {
+  return emitSocketEvent("message:edit", {
     messageId,
     content,
   });
-
-  return true;
 };
 
-// --------------------------------------------------
+// ==================================================
 // DELETE MESSAGE
-// --------------------------------------------------
+// ==================================================
 
 export const deleteMessage = (messageId: string): boolean => {
-  if (!socket || !socket.connected) {
-    console.warn("Cannot delete message: Socket is not connected.");
-    return false;
-  }
-
-  socket.emit("message:delete", {
-    messageId,
-  });
-
-  return true;
+  return emitSocketEvent("message:delete", { messageId });
 };
 
-// --------------------------------------------------
+// ==================================================
 // MESSAGE LISTENERS
-// --------------------------------------------------
+// ==================================================
 
 export const listenForNewMessages = (
   callback: (message: ChatMessage) => void,
 ): (() => void) => {
-  if (!socket) {
-    console.warn("Cannot listen for messages: Socket is not initialized.");
-    return () => {};
-  }
-
-  socket.on("message:new", callback);
-
-  return () => socket?.off("message:new", callback);
+  return listenToSocketEvent("message:new", callback);
 };
 
 export const listenForSentMessages = (
   callback: (message: ChatMessage) => void,
 ): (() => void) => {
-  if (!socket) {
-    console.warn("Cannot listen for sent messages: Socket is not initialized.");
-    return () => {};
-  }
-
-  socket.on("message:sent", callback);
-
-  return () => socket?.off("message:sent", callback);
+  return listenToSocketEvent("message:sent", callback);
 };
 
 export const listenForUpdatedMessages = (
   callback: (message: ChatMessage) => void,
 ): (() => void) => {
-  if (!socket) {
-    console.warn(
-      "Cannot listen for edited messages: Socket is not initialized.",
-    );
-    return () => {};
-  }
-
-  socket.on("message:updated", callback);
-
-  return () => socket?.off("message:updated", callback);
+  return listenToSocketEvent("message:updated", callback);
 };
 
 export const listenForDeletedMessages = (
   callback: (message: DeletedMessage) => void,
 ): (() => void) => {
-  if (!socket) {
-    console.warn(
-      "Cannot listen for deleted messages: Socket is not initialized.",
-    );
-    return () => {};
-  }
-
-  socket.on("message:deleted", callback);
-
-  return () => socket?.off("message:deleted", callback);
+  return listenToSocketEvent("message:deleted", callback);
 };
 
 export const listenForMessageErrors = (
   callback: (error: { message: string }) => void,
 ): (() => void) => {
-  if (!socket) {
-    console.warn(
-      "Cannot listen for message errors: Socket is not initialized.",
-    );
-    return () => {};
-  }
-
-  socket.on("message:error", callback);
-
-  return () => socket?.off("message:error", callback);
+  return listenToSocketEvent("message:error", callback);
 };
 
-// --------------------------------------------------
+// ==================================================
 // PRESENCE LISTENERS
-// --------------------------------------------------
+// ==================================================
 
 export const listenForInitialPresence = (
   callback: (data: InitialPresence) => void,
 ): (() => void) => {
-  if (!socket) {
-    console.warn("Cannot listen for presence: Socket is not initialized.");
-    return () => {};
-  }
-
-  socket.on("presence:initial", callback);
-
-  return () => socket?.off("presence:initial", callback);
+  return listenToSocketEvent("presence:initial", callback);
 };
 
 export const listenForPresenceUpdates = (
   callback: (presence: UserPresence) => void,
 ): (() => void) => {
-  if (!socket) {
-    console.warn(
-      "Cannot listen for presence updates: Socket is not initialized.",
-    );
-    return () => {};
-  }
-
-  socket.on("presence:update", callback);
-
-  return () => socket?.off("presence:update", callback);
+  return listenToSocketEvent("presence:update", callback);
 };
 
-// --------------------------------------------------
+// ==================================================
+// INITIATE CALL
+// ==================================================
+
+export const initiateCall = (
+  receiverId: string,
+  callType: CallType,
+): boolean => {
+  return emitSocketEvent("call:initiate", {
+    receiverId,
+    callType,
+  });
+};
+
+// ==================================================
+// ACCEPT CALL
+// ==================================================
+
+export const acceptCall = (callId: string): boolean => {
+  return emitSocketEvent("call:accept", { callId });
+};
+
+// ==================================================
+// REJECT CALL
+// ==================================================
+
+export const rejectCall = (callId: string): boolean => {
+  return emitSocketEvent("call:reject", { callId });
+};
+
+// ==================================================
+// SEND WEBRTC OFFER
+// ==================================================
+
+export const sendCallOffer = (
+  callId: string,
+  offer: CallOffer["offer"],
+): boolean => {
+  return emitSocketEvent("call:offer", {
+    callId,
+    offer,
+  });
+};
+
+// ==================================================
+// SEND WEBRTC ANSWER
+// ==================================================
+
+export const sendCallAnswer = (
+  callId: string,
+  answer: CallAnswer["answer"],
+): boolean => {
+  return emitSocketEvent("call:answer", {
+    callId,
+    answer,
+  });
+};
+
+// ==================================================
+// SEND WEBRTC ICE CANDIDATE
+// ==================================================
+
+export const sendIceCandidate = (
+  callId: string,
+  candidate: CallIceCandidate["candidate"],
+): boolean => {
+  return emitSocketEvent("call:ice-candidate", {
+    callId,
+    candidate,
+  });
+};
+
+// ==================================================
+// END CALL
+// ==================================================
+
+export const endCall = (callId: string): boolean => {
+  return emitSocketEvent("call:end", { callId });
+};
+
+// ==================================================
+// CALL LISTENERS
+// ==================================================
+
+export const listenForCallStarted = (
+  callback: (data: CallStarted) => void,
+): (() => void) => {
+  return listenToSocketEvent("call:started", callback);
+};
+
+export const listenForIncomingCalls = (
+  callback: (data: IncomingCall) => void,
+): (() => void) => {
+  return listenToSocketEvent("call:incoming", callback);
+};
+
+export const listenForCallAccepted = (
+  callback: (data: CallAccepted) => void,
+): (() => void) => {
+  return listenToSocketEvent("call:accepted", callback);
+};
+
+export const listenForCallEnded = (
+  callback: (data: CallEnded) => void,
+): (() => void) => {
+  return listenToSocketEvent("call:ended", callback);
+};
+
+export const listenForCallErrors = (
+  callback: (error: CallError) => void,
+): (() => void) => {
+  return listenToSocketEvent("call:error", callback);
+};
+
+export const listenForCallOffers = (
+  callback: (data: CallOffer) => void,
+): (() => void) => {
+  return listenToSocketEvent("call:offer", callback);
+};
+
+export const listenForCallAnswers = (
+  callback: (data: CallAnswer) => void,
+): (() => void) => {
+  return listenToSocketEvent("call:answer", callback);
+};
+
+export const listenForIceCandidates = (
+  callback: (data: CallIceCandidate) => void,
+): (() => void) => {
+  return listenToSocketEvent("call:ice-candidate", callback);
+};
+
+// ==================================================
 // DISCONNECT
-// --------------------------------------------------
+// ==================================================
 
 export const disconnectSocket = (): void => {
   if (socket) {
@@ -249,16 +416,48 @@ export const disconnectSocket = (): void => {
   }
 };
 
-// --------------------------------------------------
-// PRESENCE TYPES
-// --------------------------------------------------
+// ==================================================
+// NOTES REAL-TIME EVENTS
+// ==================================================
 
-export interface UserPresence {
-  userId: string;
-  isOnline: boolean;
-  lastSeenAt: string | null;
+export interface SocketNote {
+  id: string;
+  title: string;
+  content: string;
+  visibility: "SHARED" | "PRIVATE";
+  authorId: string;
+  recipientId: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
-export interface InitialPresence {
-  users: UserPresence[];
+export type NoteSocketEvent =
+  "notes:created" | "notes:updated" | "notes:deleted";
+
+export interface NoteCreatedOrUpdatedPayload {
+  note: SocketNote;
+}
+
+export interface NoteDeletedPayload {
+  noteId: string;
+}
+
+export function subscribeToNoteEvents(
+  event: NoteSocketEvent,
+  callback: (payload: NoteCreatedOrUpdatedPayload | NoteDeletedPayload) => void,
+) {
+  const currentSocket = getSocket();
+
+  if (!currentSocket) {
+    console.warn(
+      "Cannot subscribe to Notes events: socket is not initialized.",
+    );
+    return () => {};
+  }
+
+  currentSocket.on(event, callback);
+
+  return () => {
+    currentSocket.off(event, callback);
+  };
 }

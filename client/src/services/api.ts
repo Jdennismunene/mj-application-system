@@ -1,7 +1,7 @@
 import axios from "axios";
 
-// Backend API base URL
-export const API_BASE_URL = "http://192.168.137.1:5000/api";
+// Production backend API URL
+export const API_BASE_URL = "https://mj-application-system.onrender.com/api";
 
 // Axios instance
 const api = axios.create({

@@ -989,6 +989,25 @@ const Chat = () => {
     }, 150);
   };
 
+  const handleVoiceCall = () => {
+    if (isLoadingPartner || !partner?.id) {
+      Alert.alert(
+        "Call unavailable",
+        "Please wait for your conversation partner to load.",
+      );
+      return;
+    }
+
+    router.push({
+      pathname: "/pages/VoiceCall",
+      params: {
+        receiverId: partner.id,
+        receiverName: partner.fullName ?? "Njambi",
+        receiverImage: partner.profileImageUrl ?? "",
+      },
+    });
+  };
+
   // --------------------------------------------------
   // UI
   // --------------------------------------------------
@@ -1063,19 +1082,46 @@ const Chat = () => {
           </View>
 
           <TouchableOpacity
-            onPress={() => router.push("/pages/VoiceCall")}
+            onPress={handleVoiceCall}
             activeOpacity={0.8}
+            disabled={isLoadingPartner || !partner?.id}
             className="w-9 h-9 items-center justify-center"
           >
-            <Ionicons name="call-outline" size={22} color="#5F4A8B" />
+            <Ionicons
+              name="call-outline"
+              size={22}
+              color={isLoadingPartner || !partner?.id ? "#A69BAE" : "#5F4A8B"}
+            />
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => router.push("/pages/VideoCall")}
+            onPress={() => {
+              if (isLoadingPartner || !partner?.id) {
+                Alert.alert(
+                  "Call unavailable",
+                  "Please wait for your conversation partner to load.",
+                );
+                return;
+              }
+
+              router.push({
+                pathname: "/pages/VideoCall",
+                params: {
+                  receiverId: partner.id,
+                  receiverName: partner.fullName ?? "Njambi",
+                  receiverImage: partner.profileImageUrl ?? "",
+                },
+              });
+            }}
             activeOpacity={0.8}
+            disabled={isLoadingPartner || !partner?.id}
             className="w-9 h-9 items-center justify-center ml-2"
           >
-            <Ionicons name="videocam-outline" size={24} color="#5F4A8B" />
+            <Ionicons
+              name="videocam-outline"
+              size={24}
+              color={isLoadingPartner || !partner?.id ? "#A69BAE" : "#5F4A8B"}
+            />
           </TouchableOpacity>
 
           <TouchableOpacity

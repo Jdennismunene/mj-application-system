@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -9,86 +9,104 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  ActivityIndicator,
 } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/app/context/ThemeContext";
 
-type NoteCategory = "njambi" | "private";
+import api from "@/services/api";
+import { getAuthToken } from "@/services/auth.storage";
+import { subscribeToNoteEvents } from "@/services/socket.service";
+
+// ==================================================
+// TYPES
+// ==================================================
+
+type NoteCategory = "shared" | "private";
 type NoteFilter = "all" | "recent";
 
 type Note = {
   id: string;
   title: string;
   content: string;
-  date: string;
-  createdAt?: number;
-  category: NoteCategory;
-  icon: string;
-  color: string;
+  visibility: "SHARED" | "PRIVATE";
+  authorId: string;
+  recipientId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  author?: {
+    id: string;
+    fullName: string;
+    profileImageUrl?: string | null;
+  };
+  recipient?: {
+    id: string;
+    fullName: string;
+  } | null;
 };
 
-const NOTES_STORAGE_KEY = "@mj_notes";
+type NotesResponse = {
+  success: boolean;
+  notes: Note[];
+};
 
-const INITIAL_NOTES: Note[] = [
-  {
-    id: "1",
-    title: "A little reminder 💜",
-    content:
-      "I just wanted to remind you that you are one of the most special people in my life. Thank you for being you.",
-    date: "Today",
-    category: "njambi",
-    icon: "heart",
-    color: "#FBE5E2",
-  },
-  {
-    id: "2",
-    title: "Our little memory",
-    content:
-      "Remember that day we spent laughing about absolutely nothing? Those are the moments I never want to forget.",
-    date: "Yesterday",
-    category: "njambi",
-    icon: "images",
-    color: "#F0EAF8",
-  },
-  {
-    id: "3",
-    title: "For a difficult day",
-    content:
-      "If today feels heavy, remember that you don't have to figure everything out at once. I'm always cheering for you.",
-    date: "Nov 18",
-    category: "njambi",
-    icon: "sunny",
-    color: "#FFF0D5",
-  },
-  {
-    id: "4",
-    title: "Things I want to remember",
-    content:
-      "Keep appreciating the little moments. They are often the ones that matter most.",
-    date: "Today",
-    category: "private",
-    icon: "book",
-    color: "#E3F0E7",
-  },
-  {
-    id: "5",
-    title: "My personal thoughts",
-    content:
-      "Take things one day at a time. Keep growing, stay kind, and believe in yourself.",
-    date: "Yesterday",
-    category: "private",
-    icon: "lock-closed",
-    color: "#F0EAF8",
-  },
-];
+type NoteResponse = {
+  success: boolean;
+  note: Note;
+  message?: string;
+};
+
+type CurrentUserResponse = {
+  success?: boolean;
+  user?: {
+    id: string;
+    fullName: string;
+  };
+  id?: string;
+  fullName?: string;
+};
+
+// ==================================================
+// HELPERS
+// ==================================================
+
+const getNoteCategory = (note: Note): NoteCategory =>
+  note.visibility === "SHARED" ? "shared" : "private";
+
+const formatNoteDate = (date: string) => {
+  const noteDate = new Date(date);
+
+  if (Number.isNaN(noteDate.getTime())) return "";
+
+  const today = new Date();
+  const yesterday = new Date();
+
+  yesterday.setDate(today.getDate() - 1);
+
+  if (noteDate.toDateString() === today.toDateString()) {
+    return "Today";
+  }
+
+  if (noteDate.toDateString() === yesterday.toDateString()) {
+    return "Yesterday";
+  }
+
+  return noteDate.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+};
+
+// ==================================================
+// COMPONENT
+// ==================================================
 
 const Notes = () => {
   const { isDark } = useTheme();
 
   const [selectedCategory, setSelectedCategory] =
-    useState<NoteCategory>("njambi");
+    useState<NoteCategory>("shared");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [noteFilter, setNoteFilter] = useState<NoteFilter>("all");
@@ -100,10 +118,18 @@ const Notes = () => {
 
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
-  const [noteCategory, setNoteCategory] = useState<NoteCategory>("njambi");
+  const [noteCategory, setNoteCategory] = useState<NoteCategory>("shared");
 
-  const [allNotes, setAllNotes] = useState<Note[]>(INITIAL_NOTES);
+  const [allNotes, setAllNotes] = useState<Note[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
   const [isNotesLoaded, setIsNotesLoaded] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+
+  // ==================================================
+  // THEME
+  // ==================================================
 
   const background = isDark ? "bg-[#171414]" : "bg-[#FFF7F2]";
   const cardBackground = isDark ? "bg-[#282121]" : "bg-white";
@@ -112,73 +138,130 @@ const Notes = () => {
   const softPurple = isDark ? "bg-[#30283A]" : "bg-[#F0EAF8]";
 
   const primaryText = isDark ? "text-[#F8E9E5]" : "text-[#39304B]";
-
   const secondaryText = isDark ? "text-[#BBAEB5]" : "text-[#8B8195]";
-
   const mutedText = isDark ? "text-[#C4B8CE]" : "text-[#8B8195]";
-
   const borderColor = isDark ? "border-[#514044]" : "border-[#E8E0ED]";
 
-  // Load notes from AsyncStorage.
-  useEffect(() => {
-    const loadNotes = async () => {
+  // ==================================================
+  // AUTHENTICATED API HEADERS
+  // ==================================================
+
+  const getHeaders = useCallback(async () => {
+    const token = await getAuthToken();
+
+    if (!token) {
+      throw new Error("Your session has expired. Please log in again.");
+    }
+
+    return {
+      Authorization: `Bearer ${token}`,
+    };
+  }, []);
+
+  // ==================================================
+  // LOAD NOTES
+  // ==================================================
+
+  const loadNotes = useCallback(
+    async (showLoader = false) => {
+      if (showLoader) {
+        setIsNotesLoaded(false);
+      }
+
       try {
-        const storedNotes = await AsyncStorage.getItem(NOTES_STORAGE_KEY);
+        const headers = await getHeaders();
 
-        if (storedNotes !== null) {
-          const parsedNotes: Note[] = JSON.parse(storedNotes);
+        const response = await api.get<NotesResponse>("/notes", {
+          headers,
+        });
 
-          const notesWithTimestamps = parsedNotes.map((note, index) => ({
-            ...note,
-            createdAt:
-              note.createdAt ??
-              Date.now() - (parsedNotes.length - index) * 1000,
-          }));
-
-          setAllNotes(notesWithTimestamps);
-
-          // Save the timestamps so they are retained.
-          await AsyncStorage.setItem(
-            NOTES_STORAGE_KEY,
-            JSON.stringify(notesWithTimestamps),
-          );
-        } else {
-          const initialNotes = INITIAL_NOTES.map((note, index) => ({
-            ...note,
-            createdAt: Date.now() - (INITIAL_NOTES.length - index) * 1000,
-          }));
-
-          await AsyncStorage.setItem(
-            NOTES_STORAGE_KEY,
-            JSON.stringify(initialNotes),
-          );
-
-          setAllNotes(initialNotes);
+        if (response.data.success) {
+          setAllNotes(response.data.notes ?? []);
+          setLoadError(false);
         }
-      } catch (error) {
-        console.error("Error loading notes:", error);
+      } catch (error: any) {
+        console.error("Load notes error:", error?.response?.data ?? error);
 
-        Alert.alert(
-          "Loading error",
-          "We couldn't load your saved notes. Please try again.",
-        );
+        setLoadError(true);
+
+        if (showLoader) {
+          Alert.alert(
+            "Loading error",
+            error?.response?.data?.message ??
+              error?.message ??
+              "We couldn't load your notes. Please try again.",
+          );
+        }
       } finally {
         setIsNotesLoaded(true);
       }
-    };
+    },
+    [getHeaders],
+  );
 
-    loadNotes();
-  }, []);
+  // ==================================================
+  // LOAD CURRENT USER
+  // ==================================================
+
+  const loadCurrentUser = useCallback(async () => {
+    try {
+      const headers = await getHeaders();
+
+      const response = await api.get<CurrentUserResponse>("/auth/me", {
+        headers,
+      });
+
+      const userId = response.data.user?.id ?? response.data.id ?? null;
+
+      if (userId) {
+        setCurrentUserId(userId);
+      }
+    } catch (error) {
+      console.error("Unable to retrieve current user:", error);
+    }
+  }, [getHeaders]);
+
+  // ==================================================
+  // INITIAL LOAD + REAL-TIME EVENTS
+  // ==================================================
+
+  useEffect(() => {
+    loadNotes(true);
+    loadCurrentUser();
+
+    const unsubscribeCreated = subscribeToNoteEvents("notes:created", () => {
+      loadNotes();
+    });
+
+    const unsubscribeUpdated = subscribeToNoteEvents("notes:updated", () => {
+      loadNotes();
+    });
+
+    const unsubscribeDeleted = subscribeToNoteEvents("notes:deleted", () => {
+      loadNotes();
+    });
+
+    return () => {
+      unsubscribeCreated();
+      unsubscribeUpdated();
+      unsubscribeDeleted();
+    };
+  }, [loadNotes, loadCurrentUser]);
+
+  // ==================================================
+  // NOTE ACTIONS
+  // ==================================================
 
   const handleAddNote = () => {
     setEditingNoteId(null);
     setNoteTitle("");
     setNoteContent("");
-    setNoteCategory("njambi");
+    setNoteCategory("shared");
     setIsAddNoteVisible(true);
   };
 
   const handleCloseAddNote = () => {
+    if (isSaving) return;
     setIsAddNoteVisible(false);
   };
 
@@ -190,10 +273,18 @@ const Notes = () => {
   const handleEditNote = () => {
     if (!selectedNote) return;
 
+    if (currentUserId && selectedNote.authorId !== currentUserId) {
+      Alert.alert(
+        "Read-only note",
+        "Only the person who created this note can edit it.",
+      );
+      return;
+    }
+
     setEditingNoteId(selectedNote.id);
     setNoteTitle(selectedNote.title);
     setNoteContent(selectedNote.content);
-    setNoteCategory(selectedNote.category);
+    setNoteCategory(getNoteCategory(selectedNote));
 
     setIsNoteDetailsVisible(false);
     setIsAddNoteVisible(true);
@@ -204,32 +295,41 @@ const Notes = () => {
     setSelectedNote(null);
   };
 
+  // ==================================================
+  // DELETE NOTE
+  // ==================================================
+
   const handleDeleteNote = () => {
     if (!selectedNote) return;
+
+    if (currentUserId && selectedNote.authorId !== currentUserId) {
+      Alert.alert(
+        "Read-only note",
+        "Only the person who created this note can delete it.",
+      );
+      return;
+    }
 
     Alert.alert(
       "Delete Note",
       `Are you sure you want to delete "${selectedNote.title}"? This action cannot be undone.`,
       [
-        {
-          text: "Cancel",
-          style: "cancel",
-        },
+        { text: "Cancel", style: "cancel" },
         {
           text: "Delete",
           style: "destructive",
           onPress: async () => {
-            const updatedNotes = allNotes.filter(
-              (note) => note.id !== selectedNote.id,
-            );
-
             try {
-              await AsyncStorage.setItem(
-                NOTES_STORAGE_KEY,
-                JSON.stringify(updatedNotes),
+              const headers = await getHeaders();
+
+              await api.delete(`/notes/${selectedNote.id}`, {
+                headers,
+              });
+
+              setAllNotes((previous) =>
+                previous.filter((note) => note.id !== selectedNote.id),
               );
 
-              setAllNotes(updatedNotes);
               setIsNoteDetailsVisible(false);
               setSelectedNote(null);
 
@@ -237,12 +337,13 @@ const Notes = () => {
                 "Note deleted",
                 "Your note has been deleted successfully.",
               );
-            } catch (error) {
-              console.error("Error deleting note:", error);
+            } catch (error: any) {
+              console.error("Delete note error:", error);
 
               Alert.alert(
                 "Delete failed",
-                "We couldn't delete your note. Please try again.",
+                error?.response?.data?.message ??
+                  "We couldn't delete your note. Please try again.",
               );
             }
           },
@@ -250,6 +351,10 @@ const Notes = () => {
       ],
     );
   };
+
+  // ==================================================
+  // SAVE / UPDATE NOTE
+  // ==================================================
 
   const handleSaveNote = async () => {
     if (!noteTitle.trim()) {
@@ -262,81 +367,90 @@ const Notes = () => {
       return;
     }
 
-    if (!isNotesLoaded) {
-      Alert.alert("Please wait", "Your notes are still loading.");
-      return;
-    }
+    if (isSaving) return;
 
-    let updatedNotes: Note[];
-    let successMessage: string;
-
-    if (editingNoteId) {
-      updatedNotes = allNotes.map((note) =>
-        note.id === editingNoteId
-          ? {
-              ...note,
-              title: noteTitle.trim(),
-              content: noteContent.trim(),
-              category: noteCategory,
-              icon: noteCategory === "njambi" ? "heart" : "lock-closed",
-              color: noteCategory === "njambi" ? "#F0EAF8" : "#E3F0E7",
-            }
-          : note,
-      );
-
-      successMessage = "Your note has been updated successfully!";
-    } else {
-      const newNote: Note = {
-        id: Date.now().toString(),
-        title: noteTitle.trim(),
-        content: noteContent.trim(),
-        date: "Just now",
-        createdAt: Date.now(),
-        category: noteCategory,
-        icon: noteCategory === "njambi" ? "heart" : "lock-closed",
-        color: noteCategory === "njambi" ? "#F0EAF8" : "#E3F0E7",
-      };
-
-      updatedNotes = [newNote, ...allNotes];
-
-      successMessage =
-        noteCategory === "njambi"
-          ? "Your note for Njambi has been added!"
-          : "Your private note has been saved!";
-    }
+    setIsSaving(true);
 
     try {
-      await AsyncStorage.setItem(
-        NOTES_STORAGE_KEY,
-        JSON.stringify(updatedNotes),
-      );
+      const headers = await getHeaders();
 
-      setAllNotes(updatedNotes);
-      setSelectedCategory(noteCategory);
+      const payload = {
+        title: noteTitle.trim(),
+        content: noteContent.trim(),
+        visibility: noteCategory === "shared" ? "SHARED" : "PRIVATE",
+      };
+
+      if (editingNoteId) {
+        const response = await api.patch<NoteResponse>(
+          `/notes/${editingNoteId}`,
+          {
+            title: payload.title,
+            content: payload.content,
+          },
+          { headers },
+        );
+
+        const updatedNote = response.data.note;
+
+        setAllNotes((previous) =>
+          previous.map((note) =>
+            note.id === editingNoteId ? updatedNote : note,
+          ),
+        );
+
+        setSelectedCategory(getNoteCategory(updatedNote));
+
+        Alert.alert(
+          "Note updated 💜",
+          "Your note has been updated successfully!",
+        );
+      } else {
+        const response = await api.post<NoteResponse>("/notes", payload, {
+          headers,
+        });
+
+        const newNote = response.data.note;
+
+        setAllNotes((previous) => [
+          newNote,
+          ...previous.filter((note) => note.id !== newNote.id),
+        ]);
+
+        setSelectedCategory(getNoteCategory(newNote));
+
+        Alert.alert(
+          "Note saved 💜",
+          newNote.visibility === "SHARED"
+            ? "Your shared note has been added!"
+            : "Your private note has been saved!",
+        );
+      }
 
       setNoteTitle("");
       setNoteContent("");
-      setNoteCategory("njambi");
+      setNoteCategory("shared");
       setEditingNoteId(null);
-
       setIsAddNoteVisible(false);
-
-      Alert.alert(
-        editingNoteId ? "Note updated 💜" : "Note saved 💜",
-        successMessage,
-      );
-    } catch (error) {
-      console.error("Error saving note:", error);
+    } catch (error: any) {
+      console.error("Save note error:", error?.response?.data ?? error);
 
       Alert.alert(
         "Saving failed",
-        "Your note couldn't be saved. Please try again.",
+        error?.response?.data?.message ??
+          error?.message ??
+          "Your note couldn't be saved. Please try again.",
       );
+    } finally {
+      setIsSaving(false);
     }
   };
 
+  // ==================================================
+  // FILTER NOTES
+  // ==================================================
+
   const matchingNotes = allNotes
-    .filter((note) => note.category === selectedCategory)
+    .filter((note) => getNoteCategory(note) === selectedCategory)
     .filter((note) => {
       const query = searchQuery.trim().toLowerCase();
 
@@ -351,9 +465,20 @@ const Notes = () => {
   const filteredNotes =
     noteFilter === "recent"
       ? [...matchingNotes]
-          .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+          .sort(
+            (a, b) =>
+              new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+          )
           .slice(0, 3)
       : matchingNotes;
+
+  const canEditSelectedNote =
+    !!selectedNote &&
+    (!currentUserId || selectedNote.authorId === currentUserId);
+
+  // ==================================================
+  // UI
+  // ==================================================
 
   return (
     <SafeAreaView className={`flex-1 ${background}`}>
@@ -399,10 +524,10 @@ const Notes = () => {
           <View className="mx-5 mt-7">
             <View className={`flex-row rounded-2xl p-1.5 ${softPurple}`}>
               <TouchableOpacity
-                onPress={() => setSelectedCategory("njambi")}
+                onPress={() => setSelectedCategory("shared")}
                 activeOpacity={0.8}
                 className={`flex-1 flex-row items-center justify-center py-3 rounded-xl ${
-                  selectedCategory === "njambi"
+                  selectedCategory === "shared"
                     ? "bg-[#5F4A8B]"
                     : "bg-transparent"
                 }`}
@@ -411,7 +536,7 @@ const Notes = () => {
                   name="heart"
                   size={16}
                   color={
-                    selectedCategory === "njambi"
+                    selectedCategory === "shared"
                       ? "#FFFFFF"
                       : isDark
                         ? "#C4B8CE"
@@ -421,10 +546,10 @@ const Notes = () => {
 
                 <Text
                   className={`ml-2 text-sm font-nunito-bold ${
-                    selectedCategory === "njambi" ? "text-white" : mutedText
+                    selectedCategory === "shared" ? "text-white" : mutedText
                   }`}
                 >
-                  For Njambi
+                  Shared Notes
                 </Text>
               </TouchableOpacity>
 
@@ -460,7 +585,7 @@ const Notes = () => {
             </View>
           </View>
 
-          {/* Search Bar */}
+          {/* Search */}
           <View className="mx-5 mt-5">
             <View
               className={`flex-row items-center rounded-2xl px-4 py-3.5 border ${inputBackground} ${borderColor}`}
@@ -487,7 +612,7 @@ const Notes = () => {
             </View>
           </View>
 
-          {/* Note Filters */}
+          {/* Filters */}
           <View className="flex-row mx-5 mt-4 gap-2">
             <TouchableOpacity
               onPress={() => setNoteFilter("all")}
@@ -522,108 +647,153 @@ const Notes = () => {
             </TouchableOpacity>
           </View>
 
-          {/* Category Description */}
+          {/* Description */}
           <View className="mx-5 mt-5">
             <Text className={`text-xl font-nunito-bold ${primaryText}`}>
-              {selectedCategory === "njambi"
-                ? "Little notes for her 💌"
+              {selectedCategory === "shared"
+                ? "Little notes for both of you 💌"
                 : "My personal space 🔒"}
             </Text>
 
             <Text className={`text-sm font-nunito mt-1 ${secondaryText}`}>
-              {selectedCategory === "njambi"
-                ? "Messages and memories I want Njambi to see."
-                : "Thoughts and reminders just for myself."}
+              {selectedCategory === "shared"
+                ? "Messages and memories shared between you."
+                : "Thoughts and reminders just for yourself."}
             </Text>
           </View>
 
           {/* Notes List */}
           <View className="mx-5 mt-5">
-            {filteredNotes.length === 0 ? (
+            {!isNotesLoaded ? (
+              <View className="items-center py-14">
+                <ActivityIndicator size="large" color="#5F4A8B" />
+                <Text className={`text-sm font-nunito mt-3 ${secondaryText}`}>
+                  Loading your notes...
+                </Text>
+              </View>
+            ) : loadError && allNotes.length === 0 ? (
               <View className="items-center py-12">
-                <Ionicons name="search-outline" size={42} color="#A69BAE" />
+                <Ionicons
+                  name="cloud-offline-outline"
+                  size={42}
+                  color="#A69BAE"
+                />
 
                 <Text
                   className={`text-base font-nunito-bold mt-3 ${primaryText}`}
                 >
-                  No notes found
+                  Couldn't load your notes
                 </Text>
 
                 <Text
                   className={`text-sm font-nunito mt-1 text-center ${secondaryText}`}
                 >
-                  Try another search or clear your filters.
+                  Check your connection and try again.
+                </Text>
+
+                <TouchableOpacity
+                  onPress={() => loadNotes(true)}
+                  className="bg-[#5F4A8B] rounded-full px-6 py-3 mt-4"
+                >
+                  <Text className="text-white font-nunito-bold">Try again</Text>
+                </TouchableOpacity>
+              </View>
+            ) : filteredNotes.length === 0 ? (
+              <View className="items-center py-12">
+                <Ionicons
+                  name="document-text-outline"
+                  size={42}
+                  color="#A69BAE"
+                />
+
+                <Text
+                  className={`text-base font-nunito-bold mt-3 ${primaryText}`}
+                >
+                  {searchQuery ? "No notes found" : "No notes yet"}
+                </Text>
+
+                <Text
+                  className={`text-sm font-nunito mt-1 text-center ${secondaryText}`}
+                >
+                  {searchQuery
+                    ? "Try another search or clear your filters."
+                    : selectedCategory === "shared"
+                      ? "Create a shared note to get started."
+                      : "Your private thoughts will appear here."}
                 </Text>
               </View>
             ) : (
-              filteredNotes.map((note) => (
-                <TouchableOpacity
-                  onPress={() => handleOpenNote(note)}
-                  key={note.id}
-                  activeOpacity={0.85}
-                  className={`${cardBackground} rounded-3xl p-4 mb-4`}
-                  style={{
-                    shadowColor: "#39304B",
-                    shadowOpacity: isDark ? 0.15 : 0.06,
-                    shadowRadius: 8,
-                    shadowOffset: { width: 0, height: 3 },
-                    elevation: 2,
-                  }}
-                >
-                  <View className="flex-row items-start">
-                    <View
-                      className="w-11 h-11 rounded-2xl items-center justify-center"
-                      style={{ backgroundColor: note.color }}
-                    >
-                      <Ionicons
-                        name={note.icon as any}
-                        size={20}
-                        color="#5F4A8B"
-                      />
-                    </View>
+              filteredNotes.map((note) => {
+                const isShared = note.visibility === "SHARED";
+                const isMine =
+                  !currentUserId || note.authorId === currentUserId;
 
-                    <View className="flex-1 ml-3">
-                      <View className="flex-row items-center justify-between">
-                        <Text
-                          className={`flex-1 text-base font-nunito-bold ${primaryText}`}
-                          numberOfLines={1}
-                        >
-                          {note.title}
-                        </Text>
+                const icon = isShared ? "heart" : "lock-closed";
+                const color = isShared ? "#F0EAF8" : "#E3F0E7";
 
-                        <Text className="text-xs font-nunito text-[#A69BAE] ml-2">
-                          {note.date}
-                        </Text>
-                      </View>
-
-                      <Text
-                        className={`text-sm font-nunito mt-2 leading-5 ${secondaryText}`}
-                        numberOfLines={3}
+                return (
+                  <TouchableOpacity
+                    onPress={() => handleOpenNote(note)}
+                    key={note.id}
+                    activeOpacity={0.85}
+                    className={`${cardBackground} rounded-3xl p-4 mb-4`}
+                    style={{
+                      shadowColor: "#39304B",
+                      shadowOpacity: isDark ? 0.15 : 0.06,
+                      shadowRadius: 8,
+                      shadowOffset: { width: 0, height: 3 },
+                      elevation: 2,
+                    }}
+                  >
+                    <View className="flex-row items-start">
+                      <View
+                        className="w-11 h-11 rounded-2xl items-center justify-center"
+                        style={{ backgroundColor: color }}
                       >
-                        {note.content}
-                      </Text>
+                        <Ionicons name={icon} size={20} color="#5F4A8B" />
+                      </View>
 
-                      <View className="flex-row items-center mt-3">
-                        <Ionicons
-                          name={
-                            selectedCategory === "njambi"
-                              ? "heart"
-                              : "lock-closed"
-                          }
-                          size={13}
-                          color="#C46C63"
-                        />
+                      <View className="flex-1 ml-3">
+                        <View className="flex-row items-center justify-between">
+                          <Text
+                            className={`flex-1 text-base font-nunito-bold ${primaryText}`}
+                            numberOfLines={1}
+                          >
+                            {note.title}
+                          </Text>
 
-                        <Text className="text-xs font-nunito text-[#C46C63] ml-1">
-                          {selectedCategory === "njambi"
-                            ? "Shared with Njambi"
-                            : "Only visible to me"}
+                          <Text className="text-xs font-nunito text-[#A69BAE] ml-2">
+                            {formatNoteDate(note.updatedAt)}
+                          </Text>
+                        </View>
+
+                        <Text
+                          className={`text-sm font-nunito mt-2 leading-5 ${secondaryText}`}
+                          numberOfLines={3}
+                        >
+                          {note.content}
                         </Text>
+
+                        <View className="flex-row items-center mt-3">
+                          <Ionicons
+                            name={isShared ? "heart" : "lock-closed"}
+                            size={13}
+                            color="#C46C63"
+                          />
+
+                          <Text className="text-xs font-nunito text-[#C46C63] ml-1">
+                            {isShared
+                              ? isMine
+                                ? "Shared with your friend"
+                                : `From ${note.author?.fullName ?? "your friend"}`
+                              : "Only visible to me"}
+                          </Text>
+                        </View>
                       </View>
                     </View>
-                  </View>
-                </TouchableOpacity>
-              ))
+                  </TouchableOpacity>
+                );
+              })
             )}
           </View>
         </ScrollView>
@@ -645,16 +815,22 @@ const Notes = () => {
 
             {selectedNote && (
               <View className={`${modalBackground} rounded-[30px] p-5`}>
-                {/* Header */}
                 <View className="flex-row items-center justify-between">
                   <View
                     className="w-12 h-12 rounded-2xl items-center justify-center"
                     style={{
-                      backgroundColor: selectedNote.color,
+                      backgroundColor:
+                        getNoteCategory(selectedNote) === "shared"
+                          ? "#F0EAF8"
+                          : "#E3F0E7",
                     }}
                   >
                     <Ionicons
-                      name={selectedNote.icon as any}
+                      name={
+                        getNoteCategory(selectedNote) === "shared"
+                          ? "heart"
+                          : "lock-closed"
+                      }
                       size={23}
                       color="#5F4A8B"
                     />
@@ -668,26 +844,24 @@ const Notes = () => {
                   </TouchableOpacity>
                 </View>
 
-                {/* Note Title */}
                 <Text
                   className={`text-2xl font-nunito-bold mt-5 ${primaryText}`}
                 >
                   {selectedNote.title}
                 </Text>
 
-                {/* Date and Category */}
                 <View className="flex-row items-center mt-3">
                   <Ionicons name="calendar-outline" size={14} color="#A69BAE" />
 
                   <Text className="text-xs font-nunito text-[#A69BAE] ml-1">
-                    {selectedNote.date}
+                    {formatNoteDate(selectedNote.createdAt)}
                   </Text>
 
                   <View className="w-1 h-1 rounded-full bg-[#C4B9CC] mx-3" />
 
                   <Ionicons
                     name={
-                      selectedNote.category === "njambi"
+                      getNoteCategory(selectedNote) === "shared"
                         ? "heart"
                         : "lock-closed"
                     }
@@ -696,20 +870,18 @@ const Notes = () => {
                   />
 
                   <Text className="text-xs font-nunito text-[#C46C63] ml-1">
-                    {selectedNote.category === "njambi"
-                      ? "For Njambi"
+                    {getNoteCategory(selectedNote) === "shared"
+                      ? "Shared note"
                       : "Private note"}
                   </Text>
                 </View>
 
-                {/* Divider */}
                 <View
                   className={`h-px my-5 ${
                     isDark ? "bg-[#514044]" : "bg-[#E8E0ED]"
                   }`}
                 />
 
-                {/* Full Note Content */}
                 <ScrollView
                   style={{ maxHeight: 280 }}
                   showsVerticalScrollIndicator={false}
@@ -723,38 +895,54 @@ const Notes = () => {
                   </Text>
                 </ScrollView>
 
-                {/* Action Buttons */}
-                <View className="flex-row gap-3 mt-7">
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    onPress={handleEditNote}
-                    className={`flex-1 flex-row items-center justify-center rounded-2xl py-4 ${softPurple}`}
+                {canEditSelectedNote ? (
+                  <View className="flex-row gap-3 mt-7">
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={handleEditNote}
+                      className={`flex-1 flex-row items-center justify-center rounded-2xl py-4 ${softPurple}`}
+                    >
+                      <Ionicons
+                        name="create-outline"
+                        size={19}
+                        color="#5F4A8B"
+                      />
+
+                      <Text className="text-sm font-nunito-bold text-[#5F4A8B] ml-2">
+                        Edit
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={handleDeleteNote}
+                      className="flex-1 flex-row items-center justify-center bg-[#FBE5E2] rounded-2xl py-4"
+                    >
+                      <Ionicons
+                        name="trash-outline"
+                        size={19}
+                        color="#C46C63"
+                      />
+
+                      <Text className="text-sm font-nunito-bold text-[#C46C63] ml-2">
+                        Delete
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <Text
+                    className={`text-center text-xs font-nunito mt-6 ${secondaryText}`}
                   >
-                    <Ionicons name="create-outline" size={19} color="#5F4A8B" />
-
-                    <Text className="text-sm font-nunito-bold text-[#5F4A8B] ml-2">
-                      Edit
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    onPress={handleDeleteNote}
-                    className="flex-1 flex-row items-center justify-center bg-[#FBE5E2] rounded-2xl py-4"
-                  >
-                    <Ionicons name="trash-outline" size={19} color="#C46C63" />
-
-                    <Text className="text-sm font-nunito-bold text-[#C46C63] ml-2">
-                      Delete
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                    This note was shared with you. Only its author can edit or
+                    delete it.
+                  </Text>
+                )}
               </View>
             )}
           </View>
         </Modal>
 
-        {/* Add Note Modal */}
+        {/* Add / Edit Note Modal */}
         <Modal
           visible={isAddNoteVisible}
           animationType="slide"
@@ -779,7 +967,6 @@ const Notes = () => {
                 minHeight: "55%",
               }}
             >
-              {/* Modal Header */}
               <View
                 className={`flex-row items-center justify-between px-5 pt-5 pb-4 border-b ${borderColor}`}
               >
@@ -795,6 +982,7 @@ const Notes = () => {
 
                 <TouchableOpacity
                   onPress={handleCloseAddNote}
+                  disabled={isSaving}
                   activeOpacity={0.8}
                   className={`w-10 h-10 rounded-full ${softPurple} items-center justify-center ml-3`}
                 >
@@ -802,7 +990,6 @@ const Notes = () => {
                 </TouchableOpacity>
               </View>
 
-              {/* Scrollable Modal Content */}
               <ScrollView
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
@@ -856,12 +1043,11 @@ const Notes = () => {
                 </Text>
 
                 <View className="flex-row gap-3 mb-6">
-                  {/* For Njambi */}
                   <TouchableOpacity
-                    onPress={() => setNoteCategory("njambi")}
+                    onPress={() => setNoteCategory("shared")}
                     activeOpacity={0.8}
                     className={`flex-1 rounded-2xl p-3 border ${
-                      noteCategory === "njambi"
+                      noteCategory === "shared"
                         ? "bg-[#F0EAF8] border-[#5F4A8B]"
                         : `${cardBackground} ${borderColor}`
                     }`}
@@ -871,16 +1057,16 @@ const Notes = () => {
                     <Text
                       className={`text-sm font-nunito-bold mt-2 ${primaryText}`}
                     >
-                      For Njambi
+                      Shared Note
                     </Text>
 
                     <Text
                       className={`text-xs font-nunito mt-1 ${secondaryText}`}
                     >
-                      A note to share
+                      Visible to both of you
                     </Text>
 
-                    {noteCategory === "njambi" && (
+                    {noteCategory === "shared" && (
                       <View className="absolute top-3 right-3">
                         <Ionicons
                           name="checkmark-circle"
@@ -891,7 +1077,6 @@ const Notes = () => {
                     )}
                   </TouchableOpacity>
 
-                  {/* Private Note */}
                   <TouchableOpacity
                     onPress={() => setNoteCategory("private")}
                     activeOpacity={0.8}
@@ -912,7 +1097,7 @@ const Notes = () => {
                     <Text
                       className={`text-xs font-nunito mt-1 ${secondaryText}`}
                     >
-                      Only for me
+                      Only visible to me
                     </Text>
 
                     {noteCategory === "private" && (
@@ -927,15 +1112,21 @@ const Notes = () => {
                   </TouchableOpacity>
                 </View>
 
-                {/* Save Button */}
                 <TouchableOpacity
                   onPress={handleSaveNote}
+                  disabled={isSaving}
                   activeOpacity={0.85}
-                  className="bg-[#5F4A8B] rounded-2xl py-4 items-center"
+                  className={`bg-[#5F4A8B] rounded-2xl py-4 items-center ${
+                    isSaving ? "opacity-70" : ""
+                  }`}
                 >
-                  <Text className="text-white text-base font-nunito-bold">
-                    {editingNoteId ? "Update Note" : "Save Note"}
-                  </Text>
+                  {isSaving ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text className="text-white text-base font-nunito-bold">
+                      {editingNoteId ? "Update Note" : "Save Note"}
+                    </Text>
+                  )}
                 </TouchableOpacity>
 
                 <View className="h-3" />

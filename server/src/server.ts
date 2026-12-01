@@ -9,6 +9,8 @@ import authRoutes from "./routes/auth.routes.js";
 import messagesRoutes from "./routes/messages.routes.js";
 import { registerSocketAuthentication } from "./socket/socket.auth.js";
 import { registerMessageHandlers } from "./socket/socket.messages.js";
+import { registerCallHandlers } from "./socket/socket.calls.js";
+import notesRoutes from "./routes/notes.routes.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -54,6 +56,7 @@ app.get("/api/health/database", async (_req, res) => {
 // Authentication routes
 app.use("/api/auth", authRoutes);
 app.use("/api/messages", messagesRoutes);
+app.use("/api/notes", notesRoutes);
 
 // Create the HTTP server using our Express app
 const httpServer = createServer(app);
@@ -65,6 +68,8 @@ const io = new Server(httpServer, {
     methods: ["GET", "POST"],
   },
 });
+
+app.set("io", io);
 
 // Track active Socket.IO connections for each user.
 const onlineUsers = new Map<string, Set<string>>();
@@ -104,6 +109,8 @@ io.on("connection", (socket) => {
 
   // Register the real-time message handlers
   registerMessageHandlers(io, socket as any);
+
+  registerCallHandlers(io, socket);
 
   // Notify this client that its socket is ready
   socket.emit("socket:ready", {

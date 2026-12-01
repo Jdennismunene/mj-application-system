@@ -29,12 +29,20 @@ model User {
 
   sentMessages     Message[] @relation("SentMessages")
   receivedMessages Message[] @relation("ReceivedMessages")
+
+  authoredNotes Note[] @relation("AuthoredNotes")
+  receivedNotes Note[] @relation("ReceivedNotes")
 }
 
 enum MessageStatus {
   SENT
   DELIVERED
   READ
+}
+
+enum NoteVisibility {
+  SHARED
+  PRIVATE
 }
 
 model PushToken {
@@ -69,3 +77,24 @@ model Message {
   @@index([receiverId])
   @@index([createdAt])
 }
+
+model Note {
+  id         String         @id @default(cuid())
+  title      String
+  content    String
+  visibility NoteVisibility @default(PRIVATE)
+
+  authorId    String
+  recipientId String?
+
+  author    User  @relation("AuthoredNotes", fields: [authorId], references: [id], onDelete: Cascade)
+  recipient User? @relation("ReceivedNotes", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([authorId])
+  @@index([recipientId])
+  @@index([createdAt])
+}
+
