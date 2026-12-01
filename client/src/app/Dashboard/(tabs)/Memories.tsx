@@ -740,331 +740,135 @@ const Memories = () => {
           onRequestClose={handleCloseModal}
         >
           <KeyboardAvoidingView
+            style={{ flex: 1 }}
             behavior={Platform.OS === "ios" ? "padding" : "height"}
-            className="flex-1 justify-end"
+            keyboardVerticalOffset={0}
           >
-            <TouchableOpacity
-              activeOpacity={1}
-              onPress={handleCloseModal}
-              className="absolute inset-0 bg-black/40"
-            />
+            <View className="flex-1 justify-end">
+              <TouchableOpacity
+                activeOpacity={1}
+                onPress={handleCloseModal}
+                className="absolute inset-0 bg-black/40"
+              />
 
-            <View
-              className={`${pageBackground} rounded-t-[30px] px-5 pt-5`}
-              style={{ maxHeight: "90%" }}
-            >
-              {/* Modal Header */}
-              <View className="flex-row items-center justify-between mb-5">
-                <View>
-                  <Text className={`text-2xl font-nunito-bold ${primaryText}`}>
-                    Add a Memory
-                  </Text>
-
-                  <Text className={`text-sm font-nunito mt-1 ${secondaryText}`}>
-                    Keep this little moment forever ✿
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  onPress={handleCloseModal}
-                  activeOpacity={0.8}
-                  className={`w-10 h-10 rounded-full ${softBackground} items-center justify-center`}
-                >
-                  <Ionicons name="close" size={22} color="#5F4A8B" />
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{
-                  paddingBottom: 30,
+              <View
+                className={`${pageBackground} rounded-t-[30px] overflow-hidden`}
+                style={{
+                  height: "90%",
+                  maxHeight: "90%",
                 }}
               >
-                {/* Photo Selection */}
-                <TouchableOpacity
-                  onPress={handlePickImage}
-                  activeOpacity={0.85}
-                  className={`w-full rounded-3xl ${softBackground} items-center justify-center overflow-hidden`}
-                  style={{ height: 190 }}
+                {/* Modal Header */}
+                <View
+                  className={`flex-row items-center justify-between px-5 pt-5 pb-4 border-b ${borderColor}`}
                 >
-                  {selectedImages.length > 0 ? (
-                    <Image
-                      source={{
-                        uri: selectedImages[0],
-                      }}
-                      className="w-full h-full"
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <>
-                      <View className="w-14 h-14 rounded-2xl bg-white items-center justify-center">
-                        <Ionicons
-                          name="camera-outline"
-                          size={28}
-                          color="#5F4A8B"
-                        />
-                      </View>
-
-                      <Text className="text-sm font-nunito-bold text-[#5F4A8B] mt-3">
-                        Choose photos
-                      </Text>
-
-                      <Text
-                        className={`text-xs font-nunito mt-1 ${secondaryText}`}
-                      >
-                        Select up to {MAX_PHOTOS} photos
-                      </Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-
-                {/* Selected Photo Count */}
-                <View className="flex-row items-center justify-between mt-3">
-                  <Text className={`text-xs font-nunito-bold ${secondaryText}`}>
-                    {selectedImages.length} / {MAX_PHOTOS} photos selected
-                  </Text>
-
-                  <TouchableOpacity
-                    onPress={handlePickImage}
-                    activeOpacity={0.8}
-                  >
-                    <Text className="text-sm font-nunito-bold text-[#5F4A8B]">
-                      {selectedImages.length > 0
-                        ? "Choose again"
-                        : "Select photos"}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Selected Photo Previews */}
-                {selectedImages.length > 0 && (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    className="mt-3"
-                  >
-                    {selectedImages.map((imageUri, index) => (
-                      <View key={`${imageUri}-${index}`} className="mr-3">
-                        <Image
-                          source={{ uri: imageUri }}
-                          className={`w-20 h-20 rounded-2xl ${softBackground}`}
-                          resizeMode="cover"
-                        />
-
-                        <TouchableOpacity
-                          onPress={() => handleRemoveSelectedImage(imageUri)}
-                          activeOpacity={0.8}
-                          className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-[#C46C63] items-center justify-center"
-                        >
-                          <Ionicons name="close" size={15} color="#FFFFFF" />
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                  </ScrollView>
-                )}
-
-                {/* Memory Title */}
-                <Text
-                  className={`text-sm font-nunito-bold mt-6 mb-2 ${primaryText}`}
-                >
-                  Memory title
-                </Text>
-
-                <TextInput
-                  value={memoryTitle}
-                  onChangeText={setMemoryTitle}
-                  placeholder="Give this moment a name..."
-                  placeholderTextColor={placeholderColor}
-                  className={`${inputBackground} rounded-2xl px-4 py-4 ${primaryText} font-nunito`}
-                />
-
-                {/* Category */}
-                <Text
-                  className={`text-sm font-nunito-bold mt-6 mb-3 ${primaryText}`}
-                >
-                  Whose photo is this?
-                </Text>
-
-                <View className="flex-row gap-3">
-                  <TouchableOpacity
-                    onPress={() => setMemoryCategory("my")}
-                    activeOpacity={0.8}
-                    className={`flex-1 rounded-2xl p-4 border ${
-                      memoryCategory === "my"
-                        ? "bg-[#F0EAF8] border-[#5F4A8B]"
-                        : `${cardBackground} ${borderColor}`
-                    }`}
-                  >
-                    <Ionicons name="person-outline" size={22} color="#5F4A8B" />
-
+                  <View className="flex-1">
                     <Text
-                      className={`text-sm font-nunito-bold mt-2 ${
-                        memoryCategory === "my" ? "text-[#39304B]" : primaryText
-                      }`}
+                      className={`text-2xl font-nunito-bold ${primaryText}`}
                     >
-                      My Photos
+                      Add a Memory
                     </Text>
 
                     <Text
-                      className={`text-xs font-nunito mt-1 ${
-                        memoryCategory === "my"
-                          ? "text-[#8B8195]"
-                          : secondaryText
-                      }`}
+                      className={`text-sm font-nunito mt-1 ${secondaryText}`}
                     >
-                      Photos I added
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => setMemoryCategory("their")}
-                    activeOpacity={0.8}
-                    className={`flex-1 rounded-2xl p-4 border ${
-                      memoryCategory === "their"
-                        ? "bg-[#F0EAF8] border-[#5F4A8B]"
-                        : `${cardBackground} ${borderColor}`
-                    }`}
-                  >
-                    <Ionicons name="heart-outline" size={22} color="#5F4A8B" />
-
-                    <Text
-                      className={`text-sm font-nunito-bold mt-2 ${
-                        memoryCategory === "their"
-                          ? "text-[#39304B]"
-                          : primaryText
-                      }`}
-                    >
-                      Their Photos
-                    </Text>
-
-                    <Text
-                      className={`text-xs font-nunito mt-1 ${
-                        memoryCategory === "their"
-                          ? "text-[#8B8195]"
-                          : secondaryText
-                      }`}
-                    >
-                      Photos they added
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Save Button */}
-                <TouchableOpacity
-                  onPress={handleSaveMemory}
-                  activeOpacity={0.85}
-                  className="bg-[#5F4A8B] rounded-2xl py-4 items-center mt-7"
-                >
-                  <Text className="text-white text-base font-nunito-bold">
-                    Save Memory 💜
-                  </Text>
-                </TouchableOpacity>
-              </ScrollView>
-            </View>
-          </KeyboardAvoidingView>
-        </Modal>
-
-        {/* Edit Memory Modal */}
-        <Modal
-          visible={isEditModalVisible}
-          animationType="slide"
-          transparent
-          statusBarTranslucent
-          onRequestClose={() => setIsEditModalVisible(false)}
-        >
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            className="flex-1 justify-end"
-          >
-            <TouchableOpacity
-              activeOpacity={1}
-              onPress={() => setIsEditModalVisible(false)}
-              className="absolute inset-0 bg-black/40"
-            />
-
-            <View
-              className={`${pageBackground} rounded-t-[30px] px-5 pt-5 pb-8`}
-              style={{ maxHeight: "90%" }}
-            >
-              {/* Header */}
-              <View className="flex-row items-center justify-between mb-6">
-                <View>
-                  <Text className={`text-2xl font-nunito-bold ${primaryText}`}>
-                    Edit Memory
-                  </Text>
-
-                  <Text className={`text-sm font-nunito mt-1 ${secondaryText}`}>
-                    Update your little moment ✿
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  onPress={() => setIsEditModalVisible(false)}
-                  className={`w-10 h-10 rounded-full ${softBackground} items-center justify-center`}
-                >
-                  <Ionicons name="close" size={22} color="#5F4A8B" />
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{
-                  paddingBottom: 20,
-                }}
-              >
-                {/* Album Photos */}
-                <View className="mt-2">
-                  <View className="flex-row items-center justify-between mb-3">
-                    <Text className={`text-sm font-nunito-bold ${primaryText}`}>
-                      Album photos
-                    </Text>
-
-                    <Text
-                      className={`text-xs font-nunito-bold ${secondaryText}`}
-                    >
-                      {selectedImages.length} / {MAX_PHOTOS}
+                      Keep this little moment forever ✿
                     </Text>
                   </View>
 
-                  {/* Add Photos */}
+                  <TouchableOpacity
+                    onPress={handleCloseModal}
+                    activeOpacity={0.8}
+                    className={`w-10 h-10 rounded-full ${softBackground} items-center justify-center`}
+                  >
+                    <Ionicons name="close" size={22} color="#5F4A8B" />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Scrollable Form */}
+                <ScrollView
+                  style={{ flex: 1 }}
+                  contentContainerStyle={{
+                    paddingHorizontal: 20,
+                    paddingTop: 20,
+                    paddingBottom: 50,
+                    flexGrow: 1,
+                  }}
+                  showsVerticalScrollIndicator
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="none"
+                  automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+                  nestedScrollEnabled
+                >
+                  {/* Photo Selection */}
                   <TouchableOpacity
                     onPress={handlePickImage}
                     activeOpacity={0.85}
-                    disabled={selectedImages.length >= MAX_PHOTOS}
-                    className={`flex-row items-center justify-center rounded-2xl py-3 mb-3 ${
-                      selectedImages.length >= MAX_PHOTOS
-                        ? "bg-[#E8E0ED]"
-                        : softBackground
-                    }`}
+                    className={`w-full rounded-3xl ${softBackground} items-center justify-center overflow-hidden`}
+                    style={{ height: 190 }}
                   >
-                    <Ionicons
-                      name="add-circle-outline"
-                      size={20}
-                      color="#5F4A8B"
-                    />
+                    {selectedImages.length > 0 ? (
+                      <Image
+                        source={{ uri: selectedImages[0] }}
+                        className="w-full h-full"
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <>
+                        <View className="w-14 h-14 rounded-2xl bg-white items-center justify-center">
+                          <Ionicons
+                            name="camera-outline"
+                            size={28}
+                            color="#5F4A8B"
+                          />
+                        </View>
 
-                    <Text className="text-sm font-nunito-bold text-[#5F4A8B] ml-2">
-                      {selectedImages.length >= MAX_PHOTOS
-                        ? "Album is full"
-                        : "Add more photos"}
-                    </Text>
+                        <Text className="text-sm font-nunito-bold text-[#5F4A8B] mt-3">
+                          Choose photos
+                        </Text>
+
+                        <Text
+                          className={`text-xs font-nunito mt-1 ${secondaryText}`}
+                        >
+                          Select up to {MAX_PHOTOS} photos
+                        </Text>
+                      </>
+                    )}
                   </TouchableOpacity>
 
-                  {/* Photo Preview List */}
-                  {selectedImages.length > 0 ? (
+                  {/* Selected Photo Count */}
+                  <View className="flex-row items-center justify-between mt-3">
+                    <Text
+                      className={`text-xs font-nunito-bold ${secondaryText}`}
+                    >
+                      {selectedImages.length} / {MAX_PHOTOS} photos selected
+                    </Text>
+
+                    <TouchableOpacity
+                      onPress={handlePickImage}
+                      activeOpacity={0.8}
+                    >
+                      <Text className="text-sm font-nunito-bold text-[#5F4A8B]">
+                        {selectedImages.length > 0
+                          ? "Choose again"
+                          : "Select photos"}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Selected Photo Previews */}
+                  {selectedImages.length > 0 && (
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
+                      className="mt-3"
+                      nestedScrollEnabled
                     >
                       {selectedImages.map((imageUri, index) => (
                         <View key={`${imageUri}-${index}`} className="mr-3">
                           <Image
-                            source={{
-                              uri: imageUri,
-                            }}
-                            className={`w-24 h-24 rounded-2xl ${softBackground}`}
+                            source={{ uri: imageUri }}
+                            className="w-20 h-20 rounded-2xl"
                             resizeMode="cover"
                           />
 
@@ -1078,90 +882,337 @@ const Memories = () => {
                         </View>
                       ))}
                     </ScrollView>
-                  ) : (
-                    <Text className={`text-sm font-nunito ${secondaryText}`}>
-                      This album has no photos yet. Add some photos to continue.
-                    </Text>
                   )}
-                </View>
 
-                {/* Album Title */}
-                <Text
-                  className={`text-sm font-nunito-bold mt-6 mb-2 ${primaryText}`}
-                >
-                  Memory title
-                </Text>
-
-                <TextInput
-                  value={memoryTitle}
-                  onChangeText={setMemoryTitle}
-                  placeholder="Give this moment a name..."
-                  placeholderTextColor={placeholderColor}
-                  className={`${inputBackground} rounded-2xl px-4 py-4 ${primaryText} font-nunito`}
-                />
-
-                {/* Category */}
-                <Text
-                  className={`text-sm font-nunito-bold mt-6 mb-3 ${primaryText}`}
-                >
-                  Whose photo is this?
-                </Text>
-
-                <View className="flex-row gap-3">
-                  <TouchableOpacity
-                    onPress={() => setMemoryCategory("my")}
-                    activeOpacity={0.8}
-                    className={`flex-1 rounded-2xl p-4 border ${
-                      memoryCategory === "my"
-                        ? "bg-[#F0EAF8] border-[#5F4A8B]"
-                        : `${cardBackground} ${borderColor}`
-                    }`}
+                  {/* Memory Title */}
+                  <Text
+                    className={`text-sm font-nunito-bold mt-6 mb-2 ${primaryText}`}
                   >
-                    <Ionicons name="person-outline" size={22} color="#5F4A8B" />
-
-                    <Text
-                      className={`text-sm font-nunito-bold mt-2 ${
-                        memoryCategory === "my" ? "text-[#39304B]" : primaryText
-                      }`}
-                    >
-                      My Photos
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => setMemoryCategory("their")}
-                    activeOpacity={0.8}
-                    className={`flex-1 rounded-2xl p-4 border ${
-                      memoryCategory === "their"
-                        ? "bg-[#F0EAF8] border-[#5F4A8B]"
-                        : `${cardBackground} ${borderColor}`
-                    }`}
-                  >
-                    <Ionicons name="heart-outline" size={22} color="#5F4A8B" />
-
-                    <Text
-                      className={`text-sm font-nunito-bold mt-2 ${
-                        memoryCategory === "their"
-                          ? "text-[#39304B]"
-                          : primaryText
-                      }`}
-                    >
-                      Their Photos
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Save Changes */}
-                <TouchableOpacity
-                  onPress={handleSaveChanges}
-                  activeOpacity={0.85}
-                  className="bg-[#5F4A8B] rounded-2xl py-4 items-center mt-7"
-                >
-                  <Text className="text-white text-base font-nunito-bold">
-                    Save Changes 💜
+                    Memory title
                   </Text>
-                </TouchableOpacity>
-              </ScrollView>
+
+                  <TextInput
+                    value={memoryTitle}
+                    onChangeText={setMemoryTitle}
+                    placeholder="Give this moment a name..."
+                    placeholderTextColor={placeholderColor}
+                    returnKeyType="done"
+                    className={`${inputBackground} rounded-2xl px-4 py-4 ${primaryText} font-nunito`}
+                  />
+
+                  {/* Category */}
+                  <Text
+                    className={`text-sm font-nunito-bold mt-6 mb-3 ${primaryText}`}
+                  >
+                    Whose photo is this?
+                  </Text>
+
+                  <View className="flex-row gap-3">
+                    <TouchableOpacity
+                      onPress={() => setMemoryCategory("my")}
+                      activeOpacity={0.8}
+                      className={`flex-1 rounded-2xl p-4 border ${
+                        memoryCategory === "my"
+                          ? "bg-[#F0EAF8] border-[#5F4A8B]"
+                          : `${cardBackground} ${borderColor}`
+                      }`}
+                    >
+                      <Ionicons
+                        name="person-outline"
+                        size={22}
+                        color="#5F4A8B"
+                      />
+
+                      <Text className="text-sm font-nunito-bold mt-2 text-[#39304B]">
+                        My Photos
+                      </Text>
+
+                      <Text className="text-xs font-nunito mt-1 text-[#8B8195]">
+                        Photos I added
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => setMemoryCategory("their")}
+                      activeOpacity={0.8}
+                      className={`flex-1 rounded-2xl p-4 border ${
+                        memoryCategory === "their"
+                          ? "bg-[#F0EAF8] border-[#5F4A8B]"
+                          : `${cardBackground} ${borderColor}`
+                      }`}
+                    >
+                      <Ionicons
+                        name="heart-outline"
+                        size={22}
+                        color="#5F4A8B"
+                      />
+
+                      <Text className="text-sm font-nunito-bold mt-2 text-[#39304B]">
+                        Their Photos
+                      </Text>
+
+                      <Text className="text-xs font-nunito mt-1 text-[#8B8195]">
+                        Photos they added
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Save Button */}
+                  <TouchableOpacity
+                    onPress={handleSaveMemory}
+                    activeOpacity={0.85}
+                    className="bg-[#5F4A8B] rounded-2xl py-4 items-center mt-7"
+                  >
+                    <Text className="text-white text-base font-nunito-bold">
+                      Save Memory 💜
+                    </Text>
+                  </TouchableOpacity>
+
+                  <View className="h-8" />
+                </ScrollView>
+              </View>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
+
+        {/* Edit Memory Modal */}
+        <Modal
+          visible={isEditModalVisible}
+          animationType="slide"
+          transparent
+          statusBarTranslucent
+          onRequestClose={() => setIsEditModalVisible(false)}
+        >
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            keyboardVerticalOffset={0}
+          >
+            <View className="flex-1 justify-end">
+              <TouchableOpacity
+                activeOpacity={1}
+                onPress={() => setIsEditModalVisible(false)}
+                className="absolute inset-0 bg-black/40"
+              />
+
+              <View
+                className={`${pageBackground} rounded-t-[30px] overflow-hidden`}
+                style={{
+                  height: "90%",
+                  maxHeight: "90%",
+                }}
+              >
+                {/* Header */}
+                <View
+                  className={`flex-row items-center justify-between px-5 pt-5 pb-4 border-b ${borderColor}`}
+                >
+                  <View className="flex-1">
+                    <Text
+                      className={`text-2xl font-nunito-bold ${primaryText}`}
+                    >
+                      Edit Memory
+                    </Text>
+
+                    <Text
+                      className={`text-sm font-nunito mt-1 ${secondaryText}`}
+                    >
+                      Update your little moment ✿
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity
+                    onPress={() => setIsEditModalVisible(false)}
+                    className={`w-10 h-10 rounded-full ${softBackground} items-center justify-center`}
+                  >
+                    <Ionicons name="close" size={22} color="#5F4A8B" />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Scrollable Form */}
+                <ScrollView
+                  style={{ flex: 1 }}
+                  contentContainerStyle={{
+                    paddingHorizontal: 20,
+                    paddingTop: 20,
+                    paddingBottom: 50,
+                    flexGrow: 1,
+                  }}
+                  showsVerticalScrollIndicator
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="none"
+                  automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+                  nestedScrollEnabled
+                >
+                  {/* Album Photos */}
+                  <View>
+                    <View className="flex-row items-center justify-between mb-3">
+                      <Text
+                        className={`text-sm font-nunito-bold ${primaryText}`}
+                      >
+                        Album photos
+                      </Text>
+
+                      <Text
+                        className={`text-xs font-nunito-bold ${secondaryText}`}
+                      >
+                        {selectedImages.length} / {MAX_PHOTOS}
+                      </Text>
+                    </View>
+
+                    {/* Add Photos */}
+                    <TouchableOpacity
+                      onPress={handlePickImage}
+                      activeOpacity={0.85}
+                      disabled={selectedImages.length >= MAX_PHOTOS}
+                      className={`flex-row items-center justify-center rounded-2xl py-3 mb-3 ${
+                        selectedImages.length >= MAX_PHOTOS
+                          ? "bg-[#E8E0ED]"
+                          : softBackground
+                      }`}
+                    >
+                      <Ionicons
+                        name="add-circle-outline"
+                        size={20}
+                        color="#5F4A8B"
+                      />
+
+                      <Text className="text-sm font-nunito-bold text-[#5F4A8B] ml-2">
+                        {selectedImages.length >= MAX_PHOTOS
+                          ? "Album is full"
+                          : "Add more photos"}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {/* Photo Preview List */}
+                    {selectedImages.length > 0 ? (
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        nestedScrollEnabled
+                      >
+                        {selectedImages.map((imageUri, index) => (
+                          <View key={`${imageUri}-${index}`} className="mr-3">
+                            <Image
+                              source={{ uri: imageUri }}
+                              className="w-24 h-24 rounded-2xl"
+                              resizeMode="cover"
+                            />
+
+                            <TouchableOpacity
+                              onPress={() =>
+                                handleRemoveSelectedImage(imageUri)
+                              }
+                              activeOpacity={0.8}
+                              className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-[#C46C63] items-center justify-center"
+                            >
+                              <Ionicons
+                                name="close"
+                                size={15}
+                                color="#FFFFFF"
+                              />
+                            </TouchableOpacity>
+                          </View>
+                        ))}
+                      </ScrollView>
+                    ) : (
+                      <Text className={`text-sm font-nunito ${secondaryText}`}>
+                        This album has no photos yet. Add some photos to
+                        continue.
+                      </Text>
+                    )}
+                  </View>
+
+                  {/* Album Title */}
+                  <Text
+                    className={`text-sm font-nunito-bold mt-6 mb-2 ${primaryText}`}
+                  >
+                    Memory title
+                  </Text>
+
+                  <TextInput
+                    value={memoryTitle}
+                    onChangeText={setMemoryTitle}
+                    placeholder="Give this moment a name..."
+                    placeholderTextColor={placeholderColor}
+                    returnKeyType="done"
+                    className={`${inputBackground} rounded-2xl px-4 py-4 ${primaryText} font-nunito`}
+                  />
+
+                  {/* Category */}
+                  <Text
+                    className={`text-sm font-nunito-bold mt-6 mb-3 ${primaryText}`}
+                  >
+                    Whose photo is this?
+                  </Text>
+
+                  <View className="flex-row gap-3">
+                    <TouchableOpacity
+                      onPress={() => setMemoryCategory("my")}
+                      activeOpacity={0.8}
+                      className={`flex-1 rounded-2xl p-4 border ${
+                        memoryCategory === "my"
+                          ? "bg-[#F0EAF8] border-[#5F4A8B]"
+                          : `${cardBackground} ${borderColor}`
+                      }`}
+                    >
+                      <Ionicons
+                        name="person-outline"
+                        size={22}
+                        color="#5F4A8B"
+                      />
+
+                      <Text
+                        className={`text-sm font-nunito-bold mt-2 ${
+                          memoryCategory === "my"
+                            ? "text-[#39304B]"
+                            : primaryText
+                        }`}
+                      >
+                        My Photos
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => setMemoryCategory("their")}
+                      activeOpacity={0.8}
+                      className={`flex-1 rounded-2xl p-4 border ${
+                        memoryCategory === "their"
+                          ? "bg-[#F0EAF8] border-[#5F4A8B]"
+                          : `${cardBackground} ${borderColor}`
+                      }`}
+                    >
+                      <Ionicons
+                        name="heart-outline"
+                        size={22}
+                        color="#5F4A8B"
+                      />
+
+                      <Text
+                        className={`text-sm font-nunito-bold mt-2 ${
+                          memoryCategory === "their"
+                            ? "text-[#39304B]"
+                            : primaryText
+                        }`}
+                      >
+                        Their Photos
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Save Changes */}
+                  <TouchableOpacity
+                    onPress={handleSaveChanges}
+                    activeOpacity={0.85}
+                    className="bg-[#5F4A8B] rounded-2xl py-4 items-center mt-7"
+                  >
+                    <Text className="text-white text-base font-nunito-bold">
+                      Save Changes 💜
+                    </Text>
+                  </TouchableOpacity>
+
+                  <View className="h-8" />
+                </ScrollView>
+              </View>
             </View>
           </KeyboardAvoidingView>
         </Modal>

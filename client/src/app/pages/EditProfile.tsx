@@ -130,6 +130,7 @@ const EditProfile = () => {
       .join("") || "MJ";
 
   // Save profile information and upload a newly selected photo
+
   const handleSave = async () => {
     const trimmedName = fullName.trim();
     const trimmedUsername = username.trim().replace(/^@/, "");
@@ -159,16 +160,23 @@ const EditProfile = () => {
     try {
       setSaving(true);
 
-      // First update personal information
+      console.log("STEP 1: Updating profile information...");
+
       await updateProfile({
         fullName: trimmedName,
         username: trimmedUsername,
         bio: trimmedBio,
       });
 
-      // Upload the photo only if a new one was selected
+      console.log("STEP 1 SUCCESS");
+
       if (selectedPhotoUri) {
+        console.log("STEP 2: Uploading profile photo...");
+        console.log("Selected image URI:", selectedPhotoUri);
+
         await updateProfilePhoto(selectedPhotoUri);
+
+        console.log("STEP 2 SUCCESS");
       }
 
       Alert.alert(
@@ -182,19 +190,29 @@ const EditProfile = () => {
         ],
       );
     } catch (error) {
-      console.error("Profile update error:", error);
-
-      let message = "Unable to update your profile. Please try again.";
+      console.error("PROFILE SAVE FAILED:", error);
 
       if (axios.isAxiosError(error)) {
-        message =
-          error.response?.data?.message ||
-          "Could not connect to the server. Please check your connection.";
-      } else if (error instanceof Error) {
-        message = error.message;
+        console.error("HTTP Status:", error.response?.status);
+        console.error("Backend Response:", error.response?.data);
+        console.error("Request URL:", error.config?.url);
+        console.error("Request Method:", error.config?.method);
+      } else {
+        console.error(
+          "Error message:",
+          error instanceof Error ? error.message : error,
+        );
       }
 
-      Alert.alert("Update Failed", message);
+      Alert.alert(
+        "Update Failed",
+        axios.isAxiosError(error)
+          ? error.response?.data?.message ||
+              "Unable to complete your profile update."
+          : error instanceof Error
+            ? error.message
+            : "Something went wrong.",
+      );
     } finally {
       setSaving(false);
     }
@@ -203,13 +221,21 @@ const EditProfile = () => {
   return (
     <SafeAreaView className="flex-1 bg-[#FFF7F2]">
       <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={0}
       >
         <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingBottom: 60,
+          }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: 40 }}
+          keyboardDismissMode={
+            Platform.OS === "ios" ? "interactive" : "on-drag"
+          }
         >
           {/* Header */}
           <View className="flex-row items-center px-5 pt-4 pb-6">

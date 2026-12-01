@@ -951,186 +951,197 @@ const Notes = () => {
           onRequestClose={handleCloseAddNote}
         >
           <KeyboardAvoidingView
+            style={{ flex: 1 }}
             behavior={Platform.OS === "ios" ? "padding" : "height"}
-            className="flex-1 justify-end"
+            keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
           >
-            <TouchableOpacity
-              activeOpacity={1}
-              onPress={handleCloseAddNote}
-              className="absolute inset-0 bg-black/40"
-            />
+            <View className="flex-1 justify-end">
+              <TouchableOpacity
+                activeOpacity={1}
+                onPress={handleCloseAddNote}
+                className="absolute inset-0 bg-black/40"
+              />
 
-            <View
-              className={`${modalBackground} rounded-t-[30px] overflow-hidden`}
-              style={{
-                maxHeight: "90%",
-                minHeight: "55%",
-              }}
-            >
               <View
-                className={`flex-row items-center justify-between px-5 pt-5 pb-4 border-b ${borderColor}`}
-              >
-                <View className="flex-1">
-                  <Text className={`text-2xl font-nunito-bold ${primaryText}`}>
-                    {editingNoteId ? "Edit Note" : "Write a Note"}
-                  </Text>
-
-                  <Text className={`text-sm font-nunito mt-1 ${secondaryText}`}>
-                    A little thought to keep close ✿
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  onPress={handleCloseAddNote}
-                  disabled={isSaving}
-                  activeOpacity={0.8}
-                  className={`w-10 h-10 rounded-full ${softPurple} items-center justify-center ml-3`}
-                >
-                  <Ionicons name="close" size={22} color="#5F4A8B" />
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                nestedScrollEnabled
-                contentContainerStyle={{
-                  paddingHorizontal: 20,
-                  paddingTop: 20,
-                  paddingBottom: 24,
-                  flexGrow: 1,
+                className={`${modalBackground} rounded-t-[30px] overflow-hidden`}
+                style={{
+                  height: "90%",
+                  maxHeight: "90%",
                 }}
               >
-                <Text
-                  className={`text-sm font-nunito-bold mb-2 ${primaryText}`}
+                {/* Modal Header */}
+                <View
+                  className={`flex-row items-center justify-between px-5 pt-5 pb-4 border-b ${borderColor}`}
                 >
-                  Note title
-                </Text>
-
-                <TextInput
-                  value={noteTitle}
-                  onChangeText={setNoteTitle}
-                  placeholder="Give your note a title..."
-                  placeholderTextColor="#A69BAE"
-                  returnKeyType="next"
-                  className={`${inputBackground} rounded-2xl px-4 py-4 ${primaryText} font-nunito mb-5`}
-                />
-
-                <Text
-                  className={`text-sm font-nunito-bold mb-2 ${primaryText}`}
-                >
-                  Your note
-                </Text>
-
-                <TextInput
-                  value={noteContent}
-                  onChangeText={setNoteContent}
-                  placeholder="Write something from your heart..."
-                  placeholderTextColor="#A69BAE"
-                  multiline
-                  textAlignVertical="top"
-                  className={`${inputBackground} rounded-2xl px-4 py-4 ${primaryText} font-nunito mb-5`}
-                  style={{
-                    minHeight: 130,
-                    maxHeight: 200,
-                  }}
-                />
-
-                <Text
-                  className={`text-sm font-nunito-bold mb-3 ${primaryText}`}
-                >
-                  Who can see this note?
-                </Text>
-
-                <View className="flex-row gap-3 mb-6">
-                  <TouchableOpacity
-                    onPress={() => setNoteCategory("shared")}
-                    activeOpacity={0.8}
-                    className={`flex-1 rounded-2xl p-3 border ${
-                      noteCategory === "shared"
-                        ? "bg-[#F0EAF8] border-[#5F4A8B]"
-                        : `${cardBackground} ${borderColor}`
-                    }`}
-                  >
-                    <Ionicons name="heart" size={22} color="#5F4A8B" />
-
+                  <View className="flex-1">
                     <Text
-                      className={`text-sm font-nunito-bold mt-2 ${primaryText}`}
+                      className={`text-2xl font-nunito-bold ${primaryText}`}
                     >
-                      Shared Note
+                      {editingNoteId ? "Edit Note" : "Write a Note"}
                     </Text>
 
                     <Text
-                      className={`text-xs font-nunito mt-1 ${secondaryText}`}
+                      className={`text-sm font-nunito mt-1 ${secondaryText}`}
                     >
-                      Visible to both of you
+                      A little thought to keep close ✿
                     </Text>
-
-                    {noteCategory === "shared" && (
-                      <View className="absolute top-3 right-3">
-                        <Ionicons
-                          name="checkmark-circle"
-                          size={17}
-                          color="#5F4A8B"
-                        />
-                      </View>
-                    )}
-                  </TouchableOpacity>
+                  </View>
 
                   <TouchableOpacity
-                    onPress={() => setNoteCategory("private")}
-                    activeOpacity={0.8}
-                    className={`flex-1 rounded-2xl p-3 border ${
-                      noteCategory === "private"
-                        ? "bg-[#E3F0E7] border-[#5F8D37]"
-                        : `${cardBackground} ${borderColor}`
-                    }`}
+                    onPress={handleCloseAddNote}
+                    disabled={isSaving}
+                    className={`w-10 h-10 rounded-full ${softPurple} items-center justify-center ml-3`}
                   >
-                    <Ionicons name="lock-closed" size={22} color="#5F8D37" />
-
-                    <Text
-                      className={`text-sm font-nunito-bold mt-2 ${primaryText}`}
-                    >
-                      My Private Notes
-                    </Text>
-
-                    <Text
-                      className={`text-xs font-nunito mt-1 ${secondaryText}`}
-                    >
-                      Only visible to me
-                    </Text>
-
-                    {noteCategory === "private" && (
-                      <View className="absolute top-3 right-3">
-                        <Ionicons
-                          name="checkmark-circle"
-                          size={17}
-                          color="#5F8D37"
-                        />
-                      </View>
-                    )}
+                    <Ionicons name="close" size={22} color="#5F4A8B" />
                   </TouchableOpacity>
                 </View>
 
-                <TouchableOpacity
-                  onPress={handleSaveNote}
-                  disabled={isSaving}
-                  activeOpacity={0.85}
-                  className={`bg-[#5F4A8B] rounded-2xl py-4 items-center ${
-                    isSaving ? "opacity-70" : ""
-                  }`}
+                {/* Scrollable Form */}
+                <ScrollView
+                  style={{ flex: 1 }}
+                  contentContainerStyle={{
+                    paddingHorizontal: 20,
+                    paddingTop: 20,
+                    paddingBottom: 50,
+                    flexGrow: 1,
+                  }}
+                  showsVerticalScrollIndicator
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="none"
+                  automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+                  nestedScrollEnabled
                 >
-                  {isSaving ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
-                    <Text className="text-white text-base font-nunito-bold">
-                      {editingNoteId ? "Update Note" : "Save Note"}
-                    </Text>
-                  )}
-                </TouchableOpacity>
+                  {/* Title */}
+                  <Text
+                    className={`text-sm font-nunito-bold mb-2 ${primaryText}`}
+                  >
+                    Note title
+                  </Text>
 
-                <View className="h-3" />
-              </ScrollView>
+                  <TextInput
+                    value={noteTitle}
+                    onChangeText={setNoteTitle}
+                    placeholder="Give your note a title..."
+                    placeholderTextColor="#A69BAE"
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                    onSubmitEditing={() => {
+                      // Move focus to the note content field.
+                    }}
+                    className={`${inputBackground} rounded-2xl px-4 py-4 ${primaryText} font-nunito mb-5`}
+                  />
+
+                  {/* Content */}
+                  <Text
+                    className={`text-sm font-nunito-bold mb-2 ${primaryText}`}
+                  >
+                    Your note
+                  </Text>
+
+                  <TextInput
+                    value={noteContent}
+                    onChangeText={setNoteContent}
+                    placeholder="Write something from your heart..."
+                    placeholderTextColor="#A69BAE"
+                    multiline
+                    textAlignVertical="top"
+                    className={`${inputBackground} rounded-2xl px-4 py-4 ${primaryText} font-nunito mb-5`}
+                    style={{
+                      minHeight: 130,
+                      maxHeight: 200,
+                    }}
+                  />
+
+                  {/* Visibility */}
+                  <Text
+                    className={`text-sm font-nunito-bold mb-3 ${primaryText}`}
+                  >
+                    Who can see this note?
+                  </Text>
+
+                  <View className="flex-row gap-3 mb-6">
+                    <TouchableOpacity
+                      onPress={() => setNoteCategory("shared")}
+                      activeOpacity={0.8}
+                      className={`flex-1 rounded-2xl p-3 border ${
+                        noteCategory === "shared"
+                          ? "bg-[#F0EAF8] border-[#5F4A8B]"
+                          : `${cardBackground} ${borderColor}`
+                      }`}
+                    >
+                      <Ionicons name="heart" size={22} color="#5F4A8B" />
+
+                      <Text className="text-sm font-nunito-bold mt-2 text-[#39304B]">
+                        Shared Note
+                      </Text>
+
+                      <Text className="text-xs font-nunito mt-1 text-[#8B8195]">
+                        Visible to both of you
+                      </Text>
+
+                      {noteCategory === "shared" && (
+                        <View className="absolute top-3 right-3">
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={17}
+                            color="#5F4A8B"
+                          />
+                        </View>
+                      )}
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => setNoteCategory("private")}
+                      activeOpacity={0.8}
+                      className={`flex-1 rounded-2xl p-3 border ${
+                        noteCategory === "private"
+                          ? "bg-[#E3F0E7] border-[#5F8D37]"
+                          : `${cardBackground} ${borderColor}`
+                      }`}
+                    >
+                      <Ionicons name="lock-closed" size={22} color="#5F8D37" />
+
+                      <Text className="text-sm font-nunito-bold mt-2 text-[#39304B]">
+                        My Private Notes
+                      </Text>
+
+                      <Text className="text-xs font-nunito mt-1 text-[#8B8195]">
+                        Only visible to me
+                      </Text>
+
+                      {noteCategory === "private" && (
+                        <View className="absolute top-3 right-3">
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={17}
+                            color="#5F8D37"
+                          />
+                        </View>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Save */}
+                  <TouchableOpacity
+                    onPress={handleSaveNote}
+                    disabled={isSaving}
+                    activeOpacity={0.85}
+                    className={`bg-[#5F4A8B] rounded-2xl py-4 items-center ${
+                      isSaving ? "opacity-70" : ""
+                    }`}
+                  >
+                    {isSaving ? (
+                      <ActivityIndicator color="#FFFFFF" />
+                    ) : (
+                      <Text className="text-white text-base font-nunito-bold">
+                        {editingNoteId ? "Update Note" : "Save Note"}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+
+                  <View className="h-8" />
+                </ScrollView>
+              </View>
             </View>
           </KeyboardAvoidingView>
         </Modal>

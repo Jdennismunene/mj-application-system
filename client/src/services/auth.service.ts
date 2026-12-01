@@ -93,6 +93,7 @@ export const updateUserProfile = async (
 };
 
 // Upload or replace the authenticated user's profile photo
+
 export const uploadProfilePhoto = async (imageUri: string): Promise<User> => {
   const token = await getAuthToken();
 
@@ -114,7 +115,6 @@ export const uploadProfilePhoto = async (imageUri: string): Promise<User> => {
     {
       headers: {
         Authorization: `Bearer ${token}`,
-        "Content-Type": "multipart/form-data",
       },
     },
   );
